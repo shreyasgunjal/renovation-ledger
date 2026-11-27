@@ -29,10 +29,19 @@ public class SecurityConfig {
   @Bean
   UserDetailsService users(
       PasswordEncoder encoder,
-      @Value("${app.admin.username:admin}") String adminUsername,
-      @Value("${app.admin.password:<removed>}") String adminPassword,
-      @Value("${app.viewer.username:viewer}") String viewerUsername,
-      @Value("${app.viewer.password:<removed>}") String viewerPassword) {
+      @Value("${app.admin.username:}") String adminUsername,
+      @Value("${app.admin.password:}") String adminPassword,
+      @Value("${app.viewer.username:}") String viewerUsername,
+      @Value("${app.viewer.password:}") String viewerPassword,
+      @Value("${app.production:false}") boolean production) {
+    if (isMissingCredential(adminUsername, adminPassword)
+        || isMissingCredential(viewerUsername, viewerPassword)) {
+      throw new IllegalStateException("Admin and viewer credentials must be explicitly configured");
+    }
+    if (production && (isUnsafeCredential(adminUsername, adminPassword)
+        || isUnsafeCredential(viewerUsername, viewerPassword))) {
+      throw new IllegalStateException("Production admin and viewer credentials must be at least 16 characters");
+    }
     UserDetails admin = User.withUsername(adminUsername)
         .password(encoder.encode(adminPassword)).roles("ADMIN").build();
     UserDetails viewer = User.withUsername(viewerUsername)
@@ -72,5 +81,13 @@ public class SecurityConfig {
         .anyRequest().authenticated())
       .httpBasic(Customizer.withDefaults());
     return http.build();
+  }
+
+  private static boolean isMissingCredential(String username, String password) {
+    return username == null || username.isBlank() || password == null || password.isBlank();
+  }
+
+  private static boolean isUnsafeCredential(String username, String password) {
+    return isMissingCredential(username, password) || password.length() < 16;
   }
 }

@@ -30,3 +30,10 @@ This app is ready to move from a local Mac setup to a real public deployment.
 
 ## Why this is different from the tunnel
 The Cloudflare tunnel only exposes your local machine. A hosted deployment continues working even when your Mac is off or sleeping.
+
+## Local credentials
+
+Copy `.env.example` to `.env` and fill in unique local credentials before
+starting Docker Compose. `.env` is ignored by Git; do not commit it. An existing
+Postgres volume retains its original database password, so changing `DB_PASSWORD`
+in `.env` alone does not rotate that database user's password.

@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_DB: renovation_ledger
       POSTGRES_USER: renovation
-      POSTGRES_PASSWORD: <removed>
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your local .env file}
     ports:
       - "5433:5432"
     volumes:
@@ -25,12 +25,12 @@ services:
       SERVER_PORT: 8080
       DB_URL: jdbc:postgresql://postgres:5432/renovation_ledger
       DB_USERNAME: renovation
-      DB_PASSWORD: <removed>
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your local .env file}
       UPLOAD_DIR: /app/uploads
-      ADMIN_USERNAME: Shreyas
-      ADMIN_PASSWORD: <removed>
-      VIEWER_USERNAME: Gunjal
-      VIEWER_PASSWORD: <removed>
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?Set ADMIN_USERNAME in your local .env file}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in your local .env file}
+      VIEWER_USERNAME: ${VIEWER_USERNAME:?Set VIEWER_USERNAME in your local .env file}
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD:?Set VIEWER_PASSWORD in your local .env file}
       APP_ALLOWED_ORIGINS: http://localhost,http://127.0.0.1
     ports:
       - "18080:8080"
