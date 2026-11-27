@@ -40,7 +40,7 @@ public class SecurityConfig {
     }
     if (production && (isUnsafeCredential(adminUsername, adminPassword)
         || isUnsafeCredential(viewerUsername, viewerPassword))) {
-      throw new IllegalStateException("Production admin and viewer credentials must be at least 16 characters");
+      throw new IllegalStateException("Production admin and viewer credentials must be explicitly configured");
     }
     UserDetails admin = User.withUsername(adminUsername)
         .password(encoder.encode(adminPassword)).roles("ADMIN").build();
@@ -73,6 +73,7 @@ public class SecurityConfig {
       .csrf(csrf -> csrf.disable())
       .authorizeHttpRequests(auth -> auth
         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+        .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole("ADMIN", "VIEWER")
         .requestMatchers(HttpMethod.POST, "/api/**").hasRole("ADMIN")
         .requestMatchers(HttpMethod.PUT, "/api/notifications/**").hasAnyRole("ADMIN", "VIEWER")
@@ -83,11 +84,11 @@ public class SecurityConfig {
     return http.build();
   }
 
-  private static boolean isMissingCredential(String username, String password) {
-    return username == null || username.isBlank() || password == null || password.isBlank();
-  }
-
   private static boolean isUnsafeCredential(String username, String password) {
     return isMissingCredential(username, password) || password.length() < 16;
+  }
+
+  private static boolean isMissingCredential(String username, String password) {
+    return username == null || username.isBlank() || password == null || password.isBlank();
   }
 }

@@ -3,8 +3,8 @@ package in.renovationledger;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.beans.factory.annotation.Value;
-import java.nio.file.*;
+import java.nio.file.Paths;
+import java.time.LocalDate;
 import java.util.*;
 
 @RestController
@@ -13,17 +13,37 @@ import java.util.*;
 public class ApiController {
   private final ExpenseRepository expenses;
   private final ContractorRepository contractors;
-  private final Path uploadPath;
+  private final WorkdayRepository workdays;
+  private final ReceiptStorageService receiptStorage;
   private final ActivityNotificationRepository notifications;
 
   public ApiController(ExpenseRepository expenses, ContractorRepository contractors,
-      ActivityNotificationRepository notifications, @Value("${app.upload-dir}") String uploadDir) throws Exception {
-    this.expenses = expenses; this.contractors = contractors; this.notifications = notifications;
-    this.uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
-    Files.createDirectories(uploadPath);
+      WorkdayRepository workdays, ReceiptStorageService receiptStorage,
+      ActivityNotificationRepository notifications) {
+    this.expenses = expenses; this.contractors = contractors; this.workdays = workdays;
+    this.receiptStorage = receiptStorage; this.notifications = notifications;
   }
 
   @GetMapping("/expenses") public List<Expense> expenses() { return expenses.findAll(); }
+  @GetMapping("/workdays")
+  public List<Workday> workdays(@RequestParam LocalDate from, @RequestParam LocalDate to) {
+    if (from.isAfter(to)) throw new IllegalArgumentException("Start date must be on or before end date");
+    return workdays.findByDateBetweenOrderByDateAsc(from, to);
+  }
+  @PutMapping("/workdays/{date}")
+  public Workday setWorkday(@PathVariable LocalDate date, @RequestBody Map<String, Boolean> body) {
+    Boolean workDone = body == null ? null : body.get("workDone");
+    if (workDone == null) throw new IllegalArgumentException("workDone is required");
+    Workday workday = workdays.findByDate(date).orElseGet(Workday::new);
+    workday.date = date;
+    workday.workDone = workDone;
+    return workdays.save(workday);
+  }
+  @DeleteMapping("/workdays/{date}")
+  public void clearWorkday(@PathVariable LocalDate date) {
+    workdays.findByDate(date).ifPresent(workdays::delete);
+  }
+
   @PostMapping("/expenses") public Expense addExpense(@RequestBody Expense e) {
     if (e.amount == null || e.amount <= 0) throw new IllegalArgumentException("Amount must be greater than zero");
     Expense expense = expenses.save(e);
@@ -38,15 +58,16 @@ public class ApiController {
   public Map<String,String> upload(@RequestParam("file") MultipartFile file) throws Exception {
     String original = Paths.get(Objects.requireNonNull(file.getOriginalFilename())).getFileName().toString();
     String safe = UUID.randomUUID() + "-" + original.replaceAll("[^a-zA-Z0-9._-]", "_");
-    Files.copy(file.getInputStream(), uploadPath.resolve(safe), StandardCopyOption.REPLACE_EXISTING);
+    receiptStorage.store(safe, file);
     return Map.of("filename", safe);
   }
   @GetMapping("/receipts/{name}")
   public org.springframework.http.ResponseEntity<byte[]> receipt(@PathVariable String name) throws Exception {
-    Path p = uploadPath.resolve(name).normalize();
-    if (!p.startsWith(uploadPath) || !Files.exists(p)) return org.springframework.http.ResponseEntity.notFound().build();
-    String type = Files.probeContentType(p);
-    return org.springframework.http.ResponseEntity.ok().header("Content-Type", type == null ? "application/octet-stream" : type).body(Files.readAllBytes(p));
+    ReceiptStorageService.StoredReceipt receipt = receiptStorage.load(name);
+    if (receipt == null) return org.springframework.http.ResponseEntity.notFound().build();
+    return org.springframework.http.ResponseEntity.ok()
+        .header("Content-Type", receipt.contentType())
+        .body(receipt.content());
   }
 
   @GetMapping("/contractors") public List<Contractor> contractors() { return contractors.findAll(); }
@@ -72,7 +93,7 @@ public class ApiController {
     Expense expense = expenses.findById(id).orElseThrow();
     String original = Paths.get(Objects.requireNonNull(file.getOriginalFilename())).getFileName().toString();
     String safe = UUID.randomUUID() + "-" + original.replaceAll("[^a-zA-Z0-9._-]", "_");
-    Files.copy(file.getInputStream(), uploadPath.resolve(safe), StandardCopyOption.REPLACE_EXISTING);
+    receiptStorage.store(safe, file);
     expense.receiptFile = safe;
     return expenses.save(expense);
   }

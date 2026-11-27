@@ -1,23 +1,69 @@
 services:
   - type: web
     name: renovation-ledger-api
-    env: docker
+    runtime: docker
     rootDir: backend
     dockerfilePath: ./Dockerfile
-    plan: free
+    plan: 0.5c-512mb
     region: oregon
+    healthCheckPath: /api/health
+    maxShutdownDelaySeconds: 60
     envVars:
       - key: SERVER_ADDRESS
         value: 0.0.0.0
-      - key: SERVER_PORT
-        value: 8080
-      - key: DB_URL
-        value: postgresql://user:pass@host:5432/dbname
-      - key: DB_USERNAME
-        value: user
-      - key: DB_PASSWORD
-        value: pass
+      - key: PORT
+        value: 10000
+      - key: APP_PRODUCTION
+        value: "true"
       - key: APP_ALLOWED_ORIGINS
-        value: https://your-frontend.vercel.app
+        sync: false
+      - key: DB_HOST
+        fromDatabase:
+          name: renovation-ledger-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: renovation-ledger-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: renovation-ledger-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: renovation-ledger-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: renovation-ledger-db
+          property: password
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: VIEWER_USERNAME
+        sync: false
+      - key: VIEWER_PASSWORD
+        sync: false
+      - key: RECEIPT_STORAGE
+        value: s3
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
       - key: UPLOAD_DIR
         value: /tmp/uploads
+
+databases:
+  - name: renovation-ledger-db
+    databaseName: renovation_ledger
+    user: renovation_app
+    plan: 0.5c-1g
+    region: oregon
+    postgresMajorVersion: "16"
+    storageAutoscalingEnabled: true
+    ipAllowList: []
